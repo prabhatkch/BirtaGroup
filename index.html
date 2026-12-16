@@ -383,15 +383,15 @@ footer li a:hover{color:#fff;text-decoration:underline}
     {n:'Readime',u:'https://readime.com',col:'#4fc3f7',ro:1.55,ang:14,sp:-.0004,ph:2.2},
     {n:'TheHamro',u:'https://thehamro.com',col:'#a99bff',ro:1.68,ang:58,sp:.00035,ph:4.1}
   ];
-  let W,H,S,R,cx,cy,dpr,rot=-1.2,tilt=.38,vel=base,drag=false,lx=0,ly=0,moved=0,vis=true,hov=-1,pts=[];
+  let W,H,S,R,cx,cy,dpr,rot=-1.2,tilt=.38,vel=base,drag=false,lx=0,ly=0,moved=0,vis=true,hov=-1,pts=[],mx=0,my=0,lnX=0,lnY=0,inside=false,used=false,hint=1,vr=0,vt=0;
   function size(){
     dpr=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;if(!W||!H)return;
     c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
     S=Math.min(W,H);R=S*.27;cx=W/2;cy=H/2;
   }
   function pr(lat,lon){
-    const la=lat*rad,lo=lon*rad+rot,x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo);
-    const ct=Math.cos(tilt),st=Math.sin(tilt);
+    const la=lat*rad,lo=lon*rad+vr,x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo);
+    const ct=Math.cos(vt),st=Math.sin(vt);
     return[cx+R*x,cy-R*(y*ct-z*st),y*st+z*ct];
   }
   function add(p,f,b){
@@ -406,6 +406,9 @@ footer li a:hover{color:#fff;text-decoration:underline}
   }
   function draw(t){
     ctx.clearRect(0,0,W,H);
+    lnX+=(mx*.35-lnX)*.06;lnY+=(my*.2-lnY)*.06;
+    vr=rot+lnX;vt=Math.max(-.6,Math.min(1,tilt+lnY));
+    if(used)hint=Math.max(0,hint-.012);
     ctx.lineWidth=1;
     /* growth ripples */
     const maxR=S*.47;
@@ -450,6 +453,11 @@ footer li a:hover{color:#fff;text-decoration:underline}
       ctx.fillStyle=h?'#fff':'rgba(220,230,255,.8)';ctx.fillText(n.n,tx,ty);
       ctx.globalAlpha=1;
     });
+    if(hint>0){
+      ctx.font='500 12px Inter,system-ui,sans-serif';ctx.textAlign='center';
+      ctx.fillStyle='rgba(200,215,255,'+(.55*hint)+')';ctx.fillText('Drag to spin \u00b7 move to tilt',cx,H-8);
+      ctx.textAlign='start';
+    }
   }
   function hit(e){
     const rc=c.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top;
@@ -459,8 +467,8 @@ footer li a:hover{color:#fff;text-decoration:underline}
   }
   c.addEventListener('pointerdown',e=>{drag=true;moved=0;lx=e.clientX;ly=e.clientY;c.setPointerCapture(e.pointerId);c.style.cursor='grabbing'});
   c.addEventListener('pointermove',e=>{
-    if(!drag){hov=hit(e);c.style.cursor=hov>=0?'pointer':'grab';return}
-    const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+    if(!drag){hov=hit(e);c.style.cursor=hov>=0?'pointer':'grab';const rc=c.getBoundingClientRect();mx=(e.clientX-rc.left)/rc.width*2-1;my=(e.clientY-rc.top)/rc.height*2-1;return}
+    const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);used=true;
     rot+=dx*.006;tilt=Math.max(-.5,Math.min(.9,tilt+dy*.004));
     vel=Math.max(-.03,Math.min(.03,dx*.003));
   });
@@ -470,12 +478,14 @@ footer li a:hover{color:#fff;text-decoration:underline}
     c.style.cursor='grab';
   });
   c.addEventListener('pointercancel',()=>{drag=false});
-  c.addEventListener('pointerleave',()=>{if(!drag)hov=-1});
+  c.addEventListener('pointerleave',()=>{inside=false;mx=0;my=0;if(!drag)hov=-1});
+  c.addEventListener('pointerenter',()=>{inside=true});
+  c.addEventListener('dblclick',()=>{tilt=.38;vel=.02});
   new IntersectionObserver(en=>{vis=en[0].isIntersecting}).observe(c);
   if(window.ResizeObserver)new ResizeObserver(size).observe(c);else addEventListener('resize',size);
   size();
   (function frame(t){
-    if(vis&&W){if(!drag){rot+=vel;vel+=(base-vel)*.02}draw(t)}
+    if(vis&&W){if(!drag){rot+=vel;vel+=(base*(inside?.3:1)-vel)*.03}draw(t)}
     requestAnimationFrame(frame);
   })(0);
 })();
